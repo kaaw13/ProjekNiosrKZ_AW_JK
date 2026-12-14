@@ -6,3 +6,9 @@
 **/ros2_laser_scan_merger/
 **/rplidar_ros2/
 .vscode/
+**/src/fossbot_lidar_processing/
+**/src/fossbot_object_detection/
+**/src/fossbot_interfaces/
+**/src/fossbot_gesture_control/
+**/src/fossbot_control_interface/
+**.pyc
