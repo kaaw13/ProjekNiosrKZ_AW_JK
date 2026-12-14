@@ -25,6 +25,7 @@ setup(
     license='MIT',
     entry_points={
         'console_scripts': [
+            'clickwindow = fossbot_educational_navigation.clickwindow:main',
             'depot_inventory = fossbot_educational_navigation.depot_inventory:main',
             'goal_follower = fossbot_educational_navigation.goal_follower:main',
             'random_station_publisher = fossbot_educational_navigation.random_station_publisher:main',
