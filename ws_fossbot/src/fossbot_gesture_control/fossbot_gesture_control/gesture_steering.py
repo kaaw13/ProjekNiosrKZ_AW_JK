@@ -1,5 +1,6 @@
 import os
 import rclpy
+import time
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 import cv2
@@ -29,6 +30,11 @@ def classify_gesture(landmarks):
     ring = finger_extended(landmarks, RING_TIP, RING_PIP)
     pinky = finger_extended(landmarks, PINKY_TIP, PINKY_PIP)
     fingers_folded = not (index or middle or ring or pinky)
+    all_ok= (
+        abs(landmarks[THUMB_TIP].x - landmarks[INDEX_TIP].x) < 0.06
+        and abs(landmarks[THUMB_TIP].y - landmarks[INDEX_TIP].y) < 0.06
+    )
+    peace_sign = index and middle and not (ring or pinky)
     
     if fingers_folded:
         dx = landmarks[THUMB_TIP].x - landmarks[INDEX_MCP].x
@@ -36,16 +42,39 @@ def classify_gesture(landmarks):
             return "left" if dx < 0 else "right"
     elif index and not (middle or ring or pinky):
         return "forward"
+    elif all_ok and middle and ring and pinky:
+        return "leftturn"
     elif index and middle and ring and pinky:
         return "back"
-    else:
-        return "stop"
+    elif peace_sign:
+        return "rightturn"
+    
+    return "stop"
 def finger_extended(landmarks, tip, pip):
     return landmarks[tip].y < landmarks[pip].y
 
 
-def gesture_to_twist(gesture):
+turn_start = 0.0
+turn_dir = ""
+
+def gesture_to_twist(gesture, publisher=None):
     """Turn a gesture label into a Twist velocity command."""
+    global turn_start, turn_dir
+    now = time.time()
+
+    if now - turn_start < 1.0:
+        gesture = turn_dir
+    elif now - turn_start < 2.0:
+        gesture = "forward"
+    elif gesture == "leftturn":
+        turn_start = now
+        turn_dir = "left"
+        gesture = "left"
+    elif gesture == "rightturn":
+        turn_start = now
+        turn_dir = "right"
+        gesture = "right"
+
     twist = Twist()
     if gesture == "forward":
         twist.linear.x = FORWARD_SPEED
@@ -91,7 +120,7 @@ class GestureSteering(Node):
             gesture = classify_gesture(landmarks)
             self.draw_landmarks(frame, landmarks)
 
-        self.publisher.publish(gesture_to_twist(gesture))
+        self.publisher.publish(gesture_to_twist(gesture, self.publisher))
 
         cv2.putText(frame, gesture, (10, 40),
                     cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 255, 0), 2)
