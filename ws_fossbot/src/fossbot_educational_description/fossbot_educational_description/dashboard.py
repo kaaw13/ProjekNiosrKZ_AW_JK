@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 import cv2
+import math
 import numpy as np
 import rclpy
 from rclpy.node import Node
 from nav_msgs.msg import Odometry
+from sensor_msgs.msg import LaserScan
 
 
 class Dashboard(Node):
@@ -15,12 +17,24 @@ class Dashboard(Node):
         self.historia = []
 
         self.create_subscription(Odometry, "/odom", self.on_odom, 10)
+        self.create_subscription(LaserScan, "/scan", self.map2d, 10)
         self.create_timer(0.05, self.loop)
+        self.mapa = np.zeros((400, 400, 3), dtype=np.uint8)
+
+    def map2d(self,msg):
+        for i, r in enumerate(msg.ranges):
+            if msg.range_min < r < msg.range_max:
+                kat = self.yaw + msg.angle_min + i * msg.angle_increment
+                px = int(200 + (self.x + r * math.cos(kat)) * 20)
+                py = int(200 - (self.y + r * math.sin(kat)) * 20)
+                cv2.circle(self.mapa, (px, py), 1, (255, 255, 255), -1)
 
     def on_odom(self, msg):
         self.x = msg.pose.pose.position.x
         self.y = msg.pose.pose.position.y
         self.v = msg.twist.twist.linear.x
+        q = msg.pose.pose.orientation
+        self.yaw = 2 * math.atan2(q.z, q.w)
 
     def loop(self):
         self.historia.append(self.v)
@@ -45,7 +59,7 @@ class Dashboard(Node):
         py = 310 - int(self.y * 20)
         cv2.circle(img, (px, py), 6, (255, 255, 0), -1)
 
-        cv2.imshow("Dashboard", img)
+        cv2.imshow("Dashboard", np.hstack([img, self.mapa]))
         cv2.waitKey(1)
 
 
