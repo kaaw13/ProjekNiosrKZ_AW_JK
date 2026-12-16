@@ -1,17 +1,55 @@
 #!/usr/bin/env bash
-# Start the simulated FOSSBot and the mouse interface on Linux/X11 or XWayland.
+# Linux with X11 or XWayland. In gesture mode only drivers sees /dev/video0.
 set -euo pipefail
 cd "$(dirname "$0")"
+
+gestures=false
+check=false
+for arg in "$@"; do
+    case "$arg" in
+        --gestures) gestures=true ;;
+        --check) check=true ;;
+        *) echo "Użycie: bash start_project.sh [--gestures] [--check]" >&2; exit 2 ;;
+    esac
+done
 
 export NIODSR_UID="$(id -u)" NIODSR_GID="$(id -g)"
 export NIODSR_XAUTH
 NIODSR_XAUTH=$(mktemp /tmp/niodsr-xauth.XXXXXXXX)
 trap 'rm -f -- "$NIODSR_XAUTH"' EXIT
 
-if [[ ${1:-} == --check ]]; then
-    # Validate Compose without a running Docker daemon or an X server.
-    DISPLAY=${DISPLAY:-:0} docker compose config --quiet
-    echo "Konfiguracja Docker Compose jest poprawna."
+compose=(docker compose -f compose.yaml)
+if $gestures; then
+    compose+=(-f docker/compose.gestures.yaml)
+    if $check; then
+        # Placeholder for config validation only. Never passed to compose up.
+        export CAMERA_DEVICE=/dev/video0 CAMERA_GID=44
+    else
+        camera=${NIODSR_CAMERA:-}
+        if [[ -z "$camera" ]]; then
+            for device in /dev/v4l/by-id/*-video-index0 /dev/v4l/by-path/*-video-index0 /dev/video*; do
+                if [[ -c "$device" ]]; then
+                    camera=$device
+                    break
+                fi
+            done
+        fi
+        if [[ ! -c "$camera" ]]; then
+            echo "Nie znaleziono kamery. Podłącz kamerę USB lub ustaw NIODSR_CAMERA=/dev/videoN." >&2
+            echo "Tryb myszy: bash start_project.sh" >&2
+            exit 1
+        fi
+        CAMERA_DEVICE=$(readlink -e "$camera")
+        [[ "$CAMERA_DEVICE" =~ ^/dev/video[0-9]+$ ]] || { echo "Nieprawidłowa kamera: $camera" >&2; exit 1; }
+        CAMERA_GID=$(stat -c %g "$CAMERA_DEVICE")
+        export CAMERA_DEVICE CAMERA_GID
+        echo "Kamera: $camera -> $CAMERA_DEVICE"
+    fi
+fi
+
+if $check; then
+    DISPLAY=${DISPLAY:-:0} "${compose[@]}" config --quiet
+    echo "Konfiguracja Docker Compose jest poprawna (gesty: $gestures)."
     exit 0
 fi
 
@@ -23,6 +61,5 @@ if [[ ! -s "$NIODSR_XAUTH" ]]; then
     exit 1
 fi
 
-# Build once for both services. Stop the simulator if the interface exits.
-docker compose build drivers
-docker compose up --no-build --abort-on-container-exit --force-recreate
+"${compose[@]}" build drivers
+"${compose[@]}" up --no-build --abort-on-container-exit --force-recreate

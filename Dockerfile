@@ -56,6 +56,19 @@ RUN (userdel -r ubuntu 2>/dev/null || true) && \
 
 SHELL ["/bin/bash", "-c"]
 
+# Keep the mouse image independent of the USB camera and ML dependencies.
+ARG WITH_GESTURES=false
+RUN if [ "$WITH_GESTURES" = true ]; then \
+    apt-get update && apt-get install -y --no-install-recommends \
+        ros-jazzy-usb-cam libportaudio2 && rm -rf /var/lib/apt/lists/* && \
+    python3 -m pip install --no-cache-dir --target=/opt/gesture-python \
+        "mediapipe==1.4.0" "numpy==1.26.4" "opencv-contrib-python==4.11.0.86" && \
+    wget -q -O /opt/hand_landmarker.task \
+        https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task && \
+    echo "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  /opt/hand_landmarker.task" | sha256sum -c - && \
+    PYTHONPATH=/opt/gesture-python python3 -c "import cv2; from mediapipe.tasks.python import vision"; \
+    fi
+
 # Copy the fossbot_ws folder from the host into the Docker image, owned by the user
 COPY --chown=$USER_UID:$USER_GID ws_fossbot /fossbot_ros2/ws_fossbot
 RUN chown $USER_UID:$USER_GID /fossbot_ros2

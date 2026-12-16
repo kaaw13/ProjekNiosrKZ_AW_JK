@@ -1,0 +1,15 @@
+<launch>
+  <arg name="pixel_format" default="yuyv2rgb"/>
+  <include file="$(find-pkg-share fossbot_educational_description)/launch/single.launch.py">
+    <arg name="world" value="simple_shapes.sdf"/>
+    <arg name="rviz" value="false"/>
+  </include>
+  <node pkg="usb_cam" exec="usb_cam_node_exe" namespace="webcam"
+        name="usb_cam" output="screen" on_exit="shutdown">
+    <param name="video_device" value="/dev/video0"/>
+    <param name="pixel_format" value="$(var pixel_format)"/>
+    <param name="image_width" value="640"/>
+    <param name="image_height" value="480"/>
+    <param name="framerate" value="30.0"/>
+  </node>
+</launch>

@@ -1,0 +1,15 @@
+# Overlay for --gestures. Only the driver process needs access to a video device.
+services:
+  drivers:
+    image: niodsr-fossbot:gestures
+    build:
+      args:
+        WITH_GESTURES: "true"
+    devices:
+      - "${CAMERA_DEVICE:?Brak kamery}:/dev/video0"
+    group_add:
+      - "${CAMERA_GID:?Brak grupy kamery}"
+    command: [ros2, launch, /opt/niodsr/drivers.launch.xml, "pixel_format:=${NIODSR_PIXEL_FORMAT:-yuyv2rgb}"]
+  application:
+    image: niodsr-fossbot:gestures
+    command: [ros2, launch, fossbot_educational_description, project.launch.py, "gestures:=true"]
