@@ -1,0 +1,9 @@
+<launch>
+  <!-- Only one controller may publish /cmd_vel at a time. -->
+  <node pkg="fossbot_educational_navigation" exec="clickwindow" output="screen" on_exit="shutdown">
+    <param name="use_sim_time" value="false"/>
+  </node>
+  <node pkg="fossbot_educational_description" exec="dashboard" output="screen" on_exit="shutdown">
+    <param name="use_sim_time" value="false"/>
+  </node>
+</launch>

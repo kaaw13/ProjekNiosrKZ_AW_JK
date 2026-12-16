@@ -1,0 +1,49 @@
+name: niodsr
+
+x-ros: &ros
+  image: niodsr-fossbot:local
+  pull_policy: never
+  init: true
+  stop_signal: SIGINT
+  stop_grace_period: 20s
+  environment:
+    ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
+    ROS_DOMAIN_ID: "0"
+    DISPLAY: ${DISPLAY:?Run bash start_project.sh in a graphical session}
+    XAUTHORITY: /tmp/niodsr.xauth
+    QT_X11_NO_MITSHM: "1"
+    LIBGL_ALWAYS_SOFTWARE: "1"
+  volumes:
+    - /tmp/.X11-unix:/tmp/.X11-unix:ro
+    - ${NIODSR_XAUTH:?Run bash start_project.sh}:/tmp/niodsr.xauth:ro
+    - ./docker:/opt/niodsr:ro
+  entrypoint: ["/bin/bash", "/opt/niodsr/entrypoint.sh"]
+
+services:
+  drivers:
+    <<: *ros
+    build:
+      context: .
+      args:
+        USER_UID: ${NIODSR_UID:-1000}
+        USER_GID: ${NIODSR_GID:-1000}
+    ipc: shareable
+    shm_size: 1gb
+    command: [ros2, launch, fossbot_educational_description, single.launch.py, "world:=simple_shapes.sdf", "rviz:=false"]
+    healthcheck:
+      test: ["CMD", "bash", "/opt/niodsr/check_drivers.sh"]
+      interval: 30s
+      start_period: 90s
+      start_interval: 5s
+      timeout: 15s
+      retries: 3
+
+  application:
+    <<: *ros
+    # Share loopback and DDS shared memory only with the simulator.
+    network_mode: service:drivers
+    ipc: service:drivers
+    depends_on:
+      drivers:
+        condition: service_healthy
+    command: [ros2, launch, /opt/niodsr/application.launch.xml]
