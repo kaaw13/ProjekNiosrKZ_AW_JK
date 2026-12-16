@@ -46,4 +46,4 @@ services:
     depends_on:
       drivers:
         condition: service_healthy
-    command: [ros2, launch, /opt/niodsr/application.launch.xml]
+    command: [ros2, launch, fossbot_educational_description, project.launch.py]

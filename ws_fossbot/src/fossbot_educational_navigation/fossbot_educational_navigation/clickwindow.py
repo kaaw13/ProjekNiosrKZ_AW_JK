@@ -1,38 +1,44 @@
 #!/usr/bin/env python3
+"""Click or press Space to control the robot."""
+
 import cv2
-import numpy as np
+from fossbot_educational_description import panels, windows
+from geometry_msgs.msg import Twist
 import rclpy
 from rclpy.node import Node
-from geometry_msgs.msg import Twist
+
+WINDOW = 'FOSSBot | Sterowanie'
 
 
 class ClickWindow(Node):
     def __init__(self):
-        super().__init__("clickwindow")
-        self.img = np.zeros((600, 800, 3), dtype=np.uint8)
-        self.pub = self.create_publisher(Twist, "/cmd_vel", 10)
+        super().__init__('clickwindow')
+        self.pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.msg = Twist()
-
-        cv2.namedWindow("Click Window")
-        cv2.setMouseCallback("Click Window", self.on_click)
+        windows.open_window(WINDOW, 35)
+        cv2.setMouseCallback(WINDOW, self.on_click)
         self.create_timer(0.05, self.loop)
 
     def on_click(self, event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDOWN:
-            self.msg.linear.x = 0.2 if y < 300 else -0.2
+            self.msg.linear.x = panels.velocity_at(y)
+        elif event == cv2.EVENT_RBUTTONDOWN:
+            self.msg.linear.x = 0.0
 
     def loop(self):
-        cv2.imshow("Click Window", self.img)
-        cv2.waitKey(1)
+        if windows.show(WINDOW, panels.controls(self.msg.linear.x)) == 32:
+            self.msg.linear.x = 0.0
         self.pub.publish(self.msg)
+
+    def destroy_node(self):
+        if rclpy.ok():
+            self.pub.publish(Twist())
+        return super().destroy_node()
 
 
 def main():
-    rclpy.init()
-    rclpy.spin(ClickWindow())
-    cv2.destroyAllWindows()
-    rclpy.shutdown()
+    windows.run(ClickWindow)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
