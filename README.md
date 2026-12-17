@@ -1,175 +1,87 @@
-# FossBot Educational Version
+# FOSSBot — sterowanie myszą i gestami w ROS 2
 
-- [FossBot Educational Version](#fossbot-educational-version)
-  - [Workspace preparation](#workspace-preparation)
-    - [Clone the repository](#clone-the-repository)
-    - [Docker](#docker)
-      - [Build the image](#build-the-image)
-      - [Start the container](#start-the-container)
-      - [Join a running container](#join-a-running-container)
-      - [Build the image for object detection](#build-the-image-for-object-detection)
-      - [Start the container for object detection](#start-the-container-for-object-detection)
-    - [Native Installation](#native-installation)
-      - [Requirements](#requirements)
-      - [Installation](#installation)
-  - [Quick Start](#quick-start)
-    - [Teleop](#teleop)
-    - [SLAM Toolbox](#slam-toolbox)
-    - [Navigation](#navigation)
-  - [Issues](#issues)
-  - [Acknowledgements](#acknowledgements)
-  - [License](#license)
+Steruj robotem w Gazebo i obserwuj pozycję, prędkość oraz mapę LiDAR na dashboardzie. Tylko tryb gestów wymaga kamery wbudowanej lub USB.
 
-## Workspace preparation
+## Instalacja i uruchomienie
 
-### Clone the repository
+Wymagania na Ubuntu obejmują X11 lub XWayland, [Docker Engine z Compose v2](https://docs.docker.com/engine/install/ubuntu/) z obsługą `start_interval` i dostęp do Dockera bez `sudo`. Pierwszy start wymaga internetu. Obraz zawiera ROS 2 Jazzy i Gazebo.
 
-```bash
-git clone https://github.com/LRMPUT/FOSSBotEduSim
-```
+### Terminal 1 — pierwsza instalacja
 
-### Docker
-
-You can use the provided Dockerfile to build an image with all the dependencies installed. This is the recommended way to run the simulation, as it ensures that all the dependencies are correctly installed and configured.
-
-The container is configured to use the host's GPU and display, so you can run the simulation with hardware acceleration and visualize it on your screen. 
-
-The [ws_fossbot](ws_fossbot) directory is mounted as a volume in the container, so any changes you make to the code will be reflected in the container (and vice versa).
-
-#### Build the image
-```bash
-bash build_image.sh
-```
-
->[!NOTE] You can also build the image for object detection (it has additional dependencies for YOLOv11). Check the `Build the image for object detection` section below.
-
-#### Start the container
-```bash
-bash start_container.sh
-```
-
-#### Join a running container
-```bash
-docker exec -it ros2_fossbot_edu bash
-```
-
-#### Build the image for object detection
-If you have an NVIDIA GPU run:
-```bash
-bash build_yolo_image.sh
-```
-
-To build the image without GPU support, run:
-```bash
-bash build_yolo_image.sh --no-gpu
-```
-
-#### Start the container for object detection
-If you have an NVIDIA GPU run:
-```bash
-cd object_detection
-bash start_container.sh
-```
-
-### Native Installation
-
-You can also run the simulation natively on your machine. 
-
-
-#### Requirements
-- ROS2 Jazzy
-- Ubuntu 24.04
-
-
-#### Installation
-    
 ```bash
 sudo apt update
-sudo apt upgrade
-
-cd fossbot_industrial_ros2
-cd ws_fossbot
-cd src 
-git clone https://github.com/SICKAG/sick_safetyscanners2.git
-cd ..
-source /opt/ros/jazzy/setup.bash
-# Install dependencies
-sudo apt-get install ros-jazzy-sick-safetyscanners2 ros-jazzy-sick-safetyscanners2-interfaces
-sudo apt-get install ros-jazzy-joint-state-publisher
-sudo apt-get install ros-jazzy-sick-safetyscanners-base
-sudo apt install ros-jazzy-librealsense2
-sudo apt install ros-jazzy-realsense2-description 
-sudo apt install ros-jazzy-realsense2-camera
-sudo apt install ros-jazzy-ros2-controllers
-sudo apt install ros-jazzy-ros2-control
-sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup
-sudo apt install ros-jazzy-slam-toolbox
-sudo apt install ros-jazzy-teleop-twist-keyboard
-sudo apt install ros-jazzy-gazebo-ros-pkgs
-sudo apt install ros-jazzy-twist-mux
-sudo apt install ros-jazzy-ros-gz ros-jazzy-ros-gz-sim ros-jazzy-ros-gz-bridge
-
-# Build the workspace
-colcon build
-source install/setup.bash
+sudo apt install -y git xauth
+docker info
+docker compose version
+git clone https://github.com/kaaw13/ProjekNiosrKZ_AW_JK.git
+cd ProjekNiosrKZ_AW_JK
 ```
 
-## Quick Start
+Jeśli wersja z Compose jest dostępna tylko na gałęzi `jakub-docker-compose`, przełącz się na nią poleceniem `git switch jakub-docker-compose`.
 
-Run:
-```bash
-ros2 launch fossbot_educational_description single.launch.py world:=simple_shapes.sdf
-```
+### Uruchomienie z katalogu projektu
 
-### Teleop
+| Tryb | Polecenie |
+|---|---|
+| Mysz | `bash start_project.sh` |
+| Kamera i MediaPipe | `bash start_project.sh --gestures` |
 
-Control the robot using the keyboard from the terminal
+Interfejs otworzy się po pierwszym pomiarze odometrii. Jeśli Gazebo jest wstrzymane, kliknij ▶. Przed zmianą trybu zatrzymaj robota, zakończ projekt przez `Ctrl+C` w terminalu 1 i poczekaj na zamknięcie obu kontenerów.
 
-```bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
-```
+## Sterowanie i demonstracja
 
-### Motors and e-stop
+### Mysz
 
-`/cmd_vel` behaves like on the real robot with [fossbot-ros2-bridge](https://github.com/LRMPUT/fossbot-ros2-bridge): the last command stays in force until a new one arrives, so send a zero `Twist` to stop. The same services are available:
+W oknie **FOSSBot | Sterowanie** kliknij u góry, aby jechać do przodu, lub u dołu, aby cofać. **Robot jedzie dalej po puszczeniu przycisku.** Kliknij pas STOP, użyj prawego przycisku myszy lub naciśnij spację.
 
-```bash
-ros2 service call /fossbot/estop std_srvs/srv/SetBool "{data: true}"
-ros2 service call /fossbot/enable_motors std_srvs/srv/SetBool "{data: false}"
-```
+Na dashboardzie sprawdź, czy prędkość zmienia się z +0,20 m/s na 0 i −0,20 m/s. Wykres pokazuje około 5 s historii. Pozycja X i Y jest podana w metrach. Na mapie trójkąt wskazuje robota i jego kierunek, niebieskie punkty to pomiary LiDAR, a kratka odpowiada 1 m.
 
-Motors start enabled. Add `motors_enabled_on_start:=false` to the launch command to start with them disabled, like the real robot.
+Na górnym pasku odczytasz odległość do najbliższej przeszkody w całym skanie LiDAR, również za robotem. Po sekundzie bez aktualizacji panel ukrywa ostatni pomiar.
 
-### SLAM Toolbox
+### Gesty
 
-Build the map using the data from lidar and odometry
+Pokaż jedną dłoń na wprost kamery. W oknie **FOSSBot | Gesty** sprawdź punkty dłoni i etykietę pod lustrzanym podglądem.
 
-```bash
-ros2 launch slam_toolbox online_async_launch.py use_sim_time:=True
-```
+| Gest | Etykieta | Ruch |
+|---|---|---|
+| **OK** — zetknij kciuk i wskazujący, pozostałe trzy palce wyprostuj | `leftturn` | 1 s obrotu w lewo, 1 s jazdy do przodu, STOP |
+| **V** — wyprostuj wskazujący i środkowy, pozostałe zegnij | `rightturn` | 1 s obrotu w prawo, 1 s jazdy do przodu, STOP |
+| Tylko wskazujący w górze | `forward` | Jazda do przodu |
+| Otwarta dłoń | `back` | Cofanie |
+| Zgięte palce i kciuk wysunięty w bok | `left` / `right` | Obrót w stronę kciuka na podglądzie |
+| Pięść z przyciągniętym kciukiem lub brak dłoni | `stop` | Zatrzymanie |
 
-### Navigation
+Przytrzymaj **OK** przez 2 s, pokaż pięść, potem przytrzymaj **V**. Porównaj kierunki obrotu w Gazebo. Obrót ma prędkość 0,50 rad/s, jazda 0,20 m/s. Czas manewru mierzy zegar komputera. STOP przerywa manewr, a spacja w oknie gestów włącza lub wyłącza pauzę. Gdy przez 0,5 s nie ma nowej klatki, działający węzeł wysyła STOP.
 
-Set the goal pose in map from RViz2
+## Jak działa projekt
+
+[Docker Compose](compose.yaml) uruchamia dwa kontenery.
+
+- **drivers** uruchamia Gazebo ze światem `simple_shapes.sdf`, most ROS–Gazebo oraz sterownik FOSSBota. W [trybie gestów](docker/compose.gestures.yaml) [usb_cam](docker/drivers.launch.xml) odczytuje kamerę i publikuje obraz 640 × 480 na `/webcam/image_raw`.
+- **application** uruchamia [project.launch.py](ws_fossbot/src/fossbot_educational_description/launch/project.launch.py) z parametrem węzłów `use_sim_time=false`. W obu trybach działają dashboard i przetwarzanie skanów LiDAR. Argument `gestures` wybiera jeden sterownik ruchu.
+
+| Węzeł | Zadanie |
+|---|---|
+| [clickwindow](ws_fossbot/src/fossbot_educational_navigation/fossbot_educational_navigation/clickwindow.py) | Przy `gestures:=false` zamienia wysokość kliknięcia na prędkość jazdy. |
+| [gesture_steering](ws_fossbot/src/fossbot_gesture_control/fossbot_gesture_control/gesture_steering.py) | Przy `gestures:=true` odbiera obraz przez ROS 2, wykrywa 21 punktów dłoni w MediaPipe i dobiera manewr. |
+| [fossbot_lidar_node](ws_fossbot/src/fossbot_lidar_processing/fossbot_lidar_processing/fossbot_lidar_node.py) | Wyznacza minimalną odległość ze skanu `/scan` i publikuje wynik na `/lidar_status`. |
+| [dashboard](ws_fossbot/src/fossbot_educational_description/fossbot_educational_description/dashboard.py) | Pokazuje pozycję i prędkość z `/odom`, mapę z `/scan` i odległość z `/lidar_status`. |
+
+Sterownik publikuje `geometry_msgs/msg/Twist` na **`/cmd_vel`**. Pole `linear.x` określa prędkość jazdy, a `angular.z` prędkość obrotu. Sterownik symulatora przekazuje polecenia na `/fossbot_sim/cmd_vel`.
+
+## Diagnostyka
+
+**Terminal 2** — podczas działania projektu sprawdź kontenery i obserwuj polecenia ruchu. Zakończ podgląd przez `Ctrl+C`.
 
 ```bash
-ros2 launch nav2_bringup navigation_launch.py use_sim_time:=True params_file:=/fossbot_ros2/ws_fossbot/src/fossbot_educational_description/config/nav2_params.yaml
+docker ps --filter label=com.docker.compose.project=niodsr
+docker exec niodsr-application-1 bash -c 'source /opt/ros/jazzy/setup.bash && ros2 topic echo /cmd_vel'
 ```
 
-![FossBot Educational Map and Navigation](assets/fossbot_edu_planning.gif)
+- **Brak kamery** — sprawdź `ls -l /dev/video*` w Ubuntu. Jeśli nie ma urządzeń, podłącz kamerę USB. Konkretną kamerę wybierzesz np. przez `NIODSR_CAMERA=/dev/video2 bash start_project.sh --gestures`.
+- **Brak świeżej odometrii** — wznów Gazebo. Jeśli komunikat pozostaje, sprawdź `docker logs --tail 40 niodsr-drivers-1`.
+- **Kontrola konfiguracji bez uruchamiania** — użyj `bash start_project.sh --check` lub `bash start_project.sh --gestures --check`. Te polecenia sprawdzają pliki Compose bez otwierania kamery.
 
-## Issues
+## Źródła
 
-If you encounter any issues, please report them in the Issues section of the repository.
-
-## Acknowledgements
-
-The original robot meshes and Gazebo description of the robot come from the [FOSSBot](https://fossbot.gr) project. The original hardware designs are in the [fossbot-hardware](https://github.com/chronis10/fossbot-hardware) repository.
-
-The Nav2 behavior tree files in [behavior_trees](ws_fossbot/src/fossbot_educational_navigation/behavior_trees) are based on the defaults that ship with [Nav2](https://github.com/ros-navigation/navigation2), and they remain under the [Apache-2.0 license](ws_fossbot/src/fossbot_educational_navigation/behavior_trees/LICENSE).
-
-The navigation labs use the [Depot](https://fuel.gazebosim.org/1.0/OpenRobotics/models/Depot) model by Open Robotics, which is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is downloaded from Gazebo Fuel and is not stored in this repository.
-
-## License
-
-Unless otherwise noted, the code in this repository is released under the [MIT License](LICENSE). Third-party assets (the FOSSBot meshes and robot description, and the Nav2 behavior trees) stay under the terms set by their original authors. See [Acknowledgements](#acknowledgements).
+Projekt bazuje na [FOSSBotEduSim](https://github.com/LRMPUT/FOSSBotEduSim) i [Lab 08](https://put-jug.github.io/lab-intro-to-robotics/Lab%2008%20-%20Gesture-based%20steering.html). Zobacz [oryginalną instrukcję symulatora](README_FOSSBotEduSim.md), [licencję MIT](LICENSE) oraz [licencje zasobów zewnętrznych](README_FOSSBotEduSim.md#acknowledgements).
