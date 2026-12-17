@@ -1,0 +1,7 @@
+.git
+.venv
+ws_fossbot/build
+ws_fossbot/install
+ws_fossbot/log
+**/__pycache__
+**/*.pyc

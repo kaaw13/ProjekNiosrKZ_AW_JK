@@ -62,4 +62,5 @@ if [[ ! -s "$NIODSR_XAUTH" ]]; then
 fi
 
 "${compose[@]}" build drivers
+"${compose[@]}" down --remove-orphans >/dev/null 2>&1 || true
 "${compose[@]}" up --no-build --abort-on-container-exit --force-recreate
